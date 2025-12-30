@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Owl Run | Global</title>
+  <style>
+    html, body { margin:0; padding:0; overflow:hidden; background:#000; font-family:system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    #ui{
+      position:absolute; left:12px; top:12px; z-index:5;
+      color:#fff; font-size:16px; line-height:1.35;
+      background:rgba(0,0,0,.35); padding:10px 12px; border-radius:12px;
+      backdrop-filter: blur(6px); user-select:none; min-width:260px;
+    }
+    #ui .row{ display:flex; gap:10px; flex-wrap:wrap; }
+    #ui .pill{
+      display:inline-flex; align-items:center; gap:6px;
+      padding:4px 8px; border-radius:999px; background:rgba(255,255,255,.12);
+      font-size:13px;
+    }
+    #btns{ position:absolute; right:12px; top:12px; z-index:6; display:flex; gap:10px; }
+    button{
+      border:0; color:#fff; cursor:pointer;
+      background:rgba(0,0,0,.45); padding:10px 12px; border-radius:12px;
+      backdrop-filter: blur(6px); font-size:14px;
+    }
+    button:hover{ background:rgba(0,0,0,.6); }
+    #hint{
+      position:absolute; left:50%; transform:translateX(-50%); bottom:16px; z-index:5;
+      color:#fff; font-size:13px; background:rgba(0,0,0,.35);
+      padding:8px 12px; border-radius:999px; backdrop-filter: blur(6px);
+      user-select:none; text-align:center; max-width:92vw; white-space:nowrap;
+      overflow:hidden; text-overflow:ellipsis;
+    }
+
+    #overlay{
+      position:absolute; inset:0; display:none; z-index:20;
+      background:rgba(0,0,0,.62);
+      align-items:center; justify-content:center; padding:18px;
+    }
+    #panel{
+      width:min(560px,96vw); background:rgba(15,15,18,.92); color:#fff;
+      border-radius:18px; padding:16px;
+      box-shadow:0 20px 60px rgba(0,0,0,.45);
+      border:1px solid rgba(255,255,255,.08);
+      backdrop-filter: blur(10px);
+    }
+    #panel h2{ margin:6px 0 12px; font-size:18px; }
+    #panel .sub{ color:rgba(255,255,255,.75); font-size:13px; margin-top:-6px; }
+    .grid{ display:grid; grid-template-columns:1fr; gap:12px; margin-top:12px; }
+    .card{
+      background:rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:14px; padding:12px;
+    }
+    .row2{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .muted{ color:rgba(255,255,255,.75); font-size:13px; }
+    #lb{ margin:0; padding-left:18px; }
+    #lb li{ margin:6px 0; color:rgba(255,255,255,.92); }
+    input{
+      flex:1; min-width:160px;
+      border:1px solid rgba(255,255,255,.15);
+      background:rgba(0,0,0,.35); color:#fff;
+      padding:10px 12px; border-radius:12px; outline:none; font-size:14px;
+    }
+    .danger{ background:rgba(255,70,70,.25); }
+    .ok{ background:rgba(80,220,120,.18); }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <div class="row">
+      <div class="pill">🏁 <b id="score">0</b></div>
+      <div class="pill">🪙 <b id="coins">0</b></div>
+      <div class="pill">⚡ Speed <b id="spd">0</b></div>
+      <div class="pill">⭐ Best(로컬) <b id="best">0</b></div>
+    </div>
+    <div class="muted" style="margin-top:8px">
+      ←/→ 차선 · ↑/Space 점프 · ↓ 슬라이드<br/>
+      (모바일: 스와이프, 탭=점프)
+    </div>
+  </div>
+
+  <div id="btns">
+    <button id="btnLb">🌍 전세계 리더보드</button>
+    <button id="btnRestart" class="danger" style="display:none">↻ 다시하기</button>
+  </div>
+
+  <div id="hint">큰 바위=점프 불가(차선 변경만) · 작은 바위=점프 · 림보=슬라이드. 점프 중 ↓는 “예약”되어 착지 즉시 슬라이드!</div>
+
+  <div id="overlay">
+    <div id="panel">
+      <h2>🌍 전세계 리더보드</h2>
+      <div class="sub">TOP 10 (같은 서버 접속자 모두 공통)</div>
+
+      <div class="grid">
+        <div class="card">
+          <div class="row2">
+            <div class="pill ok">이번 점수: <b id="lastScore">-</b></div>
+            <div class="pill ok">코인: <b id="lastCoins">-</b></div>
+          </div>
+          <div style="height:10px"></div>
+          <div class="row2">
+            <input id="nameInput" maxlength="12" placeholder="닉네임 (예: OWL)" />
+            <button id="btnSave" class="ok">전세계에 저장</button>
+            <button id="btnClose">닫기</button>
+          </div>
+          <div class="muted" id="netMsg" style="margin-top:10px">불러오는 중…</div>
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 8px; font-size:16px;">🏆 TOP 10</h2>
+          <ol id="lb"></ol>
+          <div class="muted" id="lbEmpty" style="display:none;">기록이 없거나 서버 오류.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.152/build/three.min.js"></script>
+  <script>
+    // ---------- settings ----------
+    const BEST_KEY = "owlrun_best_local_v1";
+    const lanes = [-3, 0, 3];
+
+    // speed: 시간이 갈수록 계속 빨라짐
+    const baseSpeed = 24;
+    const maxSpeed  = 140;
+    let speed = baseSpeed;
+
+    // 점프/슬라이드: 콤보 가능(점프 중 슬라이드 예약)
+    const gravity = 52;
+    const jumpVel = 11.2;
+
+    // 히트박스(차선 침범 억까 방지)
+    const PLAYER_HIT = { hx: 0.45, hz: 0.45 };
+
+    // ---------- state ----------
+    let scene, camera, renderer, clock;
+    let playerCollider, owl, ground, roadLines = [];
+    let obstacles = [], coins = [];
+
+    let laneIndex = 1;
+    let score = 0, coinScore = 0;
+    let running = true;
+
+    let jumping = false, vy = 0;
+    let sliding = false, slideTimer = 0;
+    let slideQueued = false;
+
+    const minSlide = 0.16, maxSlide = 0.50;
+
+    // lane spawn state (불가능 콤보 방지용)
+    const laneSpawn = new Map(lanes.map(x => [x, { z: -140, type: null }]));
+
+    // ---------- ui ----------
+    const $score = document.getElementById("score");
+    const $coins = document.getElementById("coins");
+    const $spd   = document.getElementById("spd");
+    const $best  = document.getElementById("best");
+    const $btnLb = document.getElementById("btnLb");
+    const $btnRestart = document.getElementById("btnRestart");
+
+    const $overlay = document.getElementById("overlay");
+    const $lb = document.getElementById("lb");
+    const $lbEmpty = document.getElementById("lbEmpty");
+    const $lastScore = document.getElementById("lastScore");
+    const $lastCoins = document.getElementById("lastCoins");
+    const $nameInput = document.getElementById("nameInput");
+    const $btnSave = document.getElementById("btnSave");
+    const $btnClose = document.getElementById("btnClose");
+    const $netMsg = document.getElementById("netMsg");
+
+    let touchStart = null;
+
+    init();
+    animate();
+
+    function init(){
+      scene = new THREE.Scene();
+      scene.fog = new THREE.Fog(0x87ceeb, 18, 280);
+      scene.background = new THREE.Color(0x87ceeb);
+
+      camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 800);
+      camera.position.set(0, 6.2, 12.5);
+      camera.lookAt(0, 2.2, 0);
+
+      renderer = new THREE.WebGLRenderer({ antialias:true });
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      document.body.appendChild(renderer.domElement);
+
+      clock = new THREE.Clock();
+
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.05));
+      const dir = new THREE.DirectionalLight(0xffffff, 0.95);
+      dir.position.set(8, 14, 6);
+      scene.add(dir);
+
+      ground = new THREE.Mesh(
+        new THREE.BoxGeometry(22, 1, 650),
+        new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 0.95 })
+      );
+      ground.position.set(0, -0.5, -300);
+      scene.add(ground);
+
+      for (let i=0;i<34;i++){
+        const line = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 0.02, 7.5),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 })
+        );
+        line.position.set(0, 0.01, -i*20);
+        scene.add(line);
+        roadLines.push(line);
+      }
+
+      playerCollider = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 2.1, 1.1),
+        new THREE.MeshStandardMaterial({ color: 0x00ff00, transparent:true, opacity:0 })
+      );
+      playerCollider.position.set(0, 1.05, 6);
+      scene.add(playerCollider);
+
+      owl = createOwl();
+      playerCollider.add(owl);
+
+      addEventListener("resize", onResize);
+      document.addEventListener("keydown", onKeyDown);
+
+      renderer.domElement.addEventListener("touchstart", (e)=>{
+        if(!running) return;
+        const t = e.touches[0];
+        touchStart = { x:t.clientX, y:t.clientY };
+      }, { passive:true });
+
+      renderer.domElement.addEventListener("touchend", (e)=>{
+        if(!running || !touchStart) return;
+        const t = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0] : null;
+        if(!t) return;
+
+        const dx = t.clientX - touchStart.x;
+        const dy = t.clientY - touchStart.y;
+        const adx = Math.abs(dx), ady = Math.abs(dy);
+        const threshold = 35;
+
+        if (adx < threshold && ady < threshold) jump();
+        else if (adx > ady) (dx > 0 ? moveRight() : moveLeft());
+        else (dy > 0 ? slide() : jump());
+
+        touchStart = null;
+      }, { passive:true });
+
+      $btnLb.onclick = () => openLeaderboard(false);
+      $btnRestart.onclick = () => location.reload();
+      $btnClose.onclick = closeOverlay;
+      $btnSave.onclick = submitScore;
+
+      $best.textContent = String(getBest());
+
+      // 초반 시야 확보용 기본 생성
+      for (let i=0;i<3;i++) spawnWave();
+    }
+
+    function onResize(){
+      camera.aspect = innerWidth/innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    }
+
+    function createOwl(){
+      const g = new THREE.Group();
+
+      const body = new THREE.Mesh(
+        new THREE.SphereGeometry(0.78, 18, 18),
+        new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness:0.95 })
+      );
+      body.position.y = 0.95; g.add(body);
+
+      const belly = new THREE.Mesh(
+        new THREE.SphereGeometry(0.55, 18, 18),
+        new THREE.MeshStandardMaterial({ color: 0xead7b4, roughness:0.95 })
+      );
+      belly.position.set(0, 0.8, 0.35);
+      belly.scale.set(1,0.9,0.85); g.add(belly);
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.62, 18, 18),
+        new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness:0.95 })
+      );
+      head.position.y = 1.65; g.add(head);
+
+      const eyeW = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 14, 14),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness:0.4 })
+      );
+      const eyeW2 = eyeW.clone();
+      eyeW.position.set(-0.22, 1.72, 0.48);
+      eyeW2.position.set(0.22, 1.72, 0.48);
+      g.add(eyeW, eyeW2);
+
+      const eyeB = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0x111111, roughness:0.35 })
+      );
+      const eyeB2 = eyeB.clone();
+      eyeB.position.set(-0.22, 1.70, 0.62);
+      eyeB2.position.set(0.22, 1.70, 0.62);
+      g.add(eyeB, eyeB2);
+
+      const beak = new THREE.Mesh(
+        new THREE.ConeGeometry(0.12, 0.25, 14),
+        new THREE.MeshStandardMaterial({ color: 0xffc54a, roughness:0.55 })
+      );
+      beak.position.set(0, 1.55, 0.72);
+      beak.rotation.x = Math.PI * 0.5; g.add(beak);
+
+      const wingMat = new THREE.MeshStandardMaterial({ color: 0x6a4a2d, roughness:0.95 });
+      const wingGeo = new THREE.SphereGeometry(0.42, 16, 16);
+      const leftWing = new THREE.Mesh(wingGeo, wingMat);
+      const rightWing = new THREE.Mesh(wingGeo, wingMat);
+      leftWing.scale.set(0.65, 0.35, 0.75);
+      rightWing.scale.set(0.65, 0.35, 0.75);
+      leftWing.position.set(-0.75, 1.05, 0.05);
+      rightWing.position.set(0.75, 1.05, 0.05);
+      g.add(leftWing, rightWing);
+
+      g.userData.leftWing = leftWing;
+      g.userData.rightWing = rightWing;
+      return g;
+    }
+
+    // ---------- gameplay helpers ----------
+    function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+    function clampInt(v,a,b){ v = (v|0); return Math.max(a, Math.min(b, v)); }
+
+    function difficultyFactor(){
+      // 후반 체감 상승(스폰 밀도에도 사용)
+      return 1 + Math.pow(Math.floor(score)/1200, 1.15);
+    }
+
+    function computeSpeed(shownScore){
+      // 점점점 빨라짐(상한 큼)
+      const extra = shownScore * 0.045 + Math.pow(shownScore, 0.55) * 0.35;
+      return clamp(baseSpeed + extra, baseSpeed, maxSpeed);
+    }
+
+    function minGapFor(prevType, nextType){
+      // "작은바위 -> 림보" 불가능 콤보 방지: 안전거리 크게
+      const base = 10;
+      if (prevType === "smallRock" && nextType === "limbo") {
+        return Math.max(26, speed * 0.55) + base;
+      }
+      return Math.max(18, speed * 0.35) + base;
+    }
+
+    function spawnZ(){
+      const d = difficultyFactor();
+      const center = clamp(240 - d * 80, 55, 240);
+      const spread = clamp(95  - d * 16, 16, 95);
+      return -(center + Math.random()*spread);
+    }
+
+    function createObstacle(type, lane, z){
+      let mesh;
+
+      if (type === "bigRock"){
+        // 큰 바위: 점프 불가(차선 변경만)
+        mesh = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(1.35, 1),
+          new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 1 })
+        );
+        mesh.scale.set(1.8, 1.45, 1.9);
+        mesh.position.set(lane, 1.30, z);
+        mesh.userData.hit = { hx: 0.65, hz: 0.78 }; // 판정 절제(차선 침범 방지)
+      }
+
+      if (type === "smallRock"){
+        // 작은 바위: 점프 가능
+        mesh = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.85, 0),
+          new THREE.MeshStandardMaterial({ color: 0x5b4a3a, roughness: 1 })
+        );
+        mesh.scale.set(1.20, 0.90, 1.25);
+        mesh.position.set(lane, 0.55, z);
+        mesh.userData.hit = { hx: 0.55, hz: 0.60 };
+      }
+
+      if (type === "limbo"){
+        // 림보: 슬라이드
+        mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(2.6, 0.25, 0.55),
+          new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 })
+        );
+        mesh.position.set(lane, 1.55, z);
+        mesh.userData.hit = { hx: 0.70, hz: 0.35 };
+      }
+
+      mesh.userData.type = type;
+      scene.add(mesh);
+      obstacles.push(mesh);
+    }
+
+    function spawnCoins(type, lane, zBase){
+      if (Math.random() < 0.40) return;
+
+      const coin = new THREE.Mesh(
+        new THREE.TorusGeometry(0.38, 0.14, 10, 18),
+        new THREE.MeshStandardMaterial({ color: 0xffd700, roughness:0.35, metalness:0.2 })
+      );
+
+      let y = 1.15;
+      if (type==="smallRock") y = 2.20; // 점프 코인
+      if (type==="limbo")    y = 0.62; // 슬라이드 코인
+      if (type==="bigRock")  y = 1.35;
+
+      coin.position.set(lane, y, zBase + (Math.random()*6 - 3));
+      scene.add(coin);
+      coins.push(coin);
+    }
+
+    function spawnWave(){
+      const d = difficultyFactor();
+
+      // 1~3개, 후반 3개 비중 증가
+      const count = clampInt(1 + Math.floor(d * 1.25), 1, 3);
+      const types = ["bigRock", "smallRock", "limbo"];
+
+      const used = new Set();
+      const picks = [];
+      while (picks.length < count){
+        const lane = lanes[Math.floor(Math.random()*3)];
+        if (used.has(lane)) continue;
+
+        const bigCount = picks.filter(p=>p.type==="bigRock").length;
+        let type = types[Math.floor(Math.random()*types.length)];
+        if (type==="bigRock" && bigCount>=2) continue;
+
+        picks.push({ lane, type });
+        used.add(lane);
+      }
+
+      // laneSpawn를 기반으로 “불가능 패턴” 안 나오게 z 보정
+      for (const p of picks){
+        const st = laneSpawn.get(p.lane);
+        let z = spawnZ();
+        if (st.type){
+          const need = minGapFor(st.type, p.type);
+          z = Math.min(z, st.z - need);
+        }
+        createObstacle(p.type, p.lane, z);
+        spawnCoins(p.type, p.lane, z);
+        laneSpawn.set(p.lane, { z, type: p.type });
+      }
+
+      // 콤보(같은 차선 2연속) 확률: 후반 증가, bigRock 콤보 금지
+      const comboChance = clamp(0.20 + (d-1.3)*0.18, 0.20, 0.90);
+      if (d > 1.25 && Math.random() < comboChance){
+        const basePick = picks[Math.floor(Math.random()*picks.length)];
+        const lane = basePick.lane;
+        const comboTypes = ["smallRock", "limbo"];
+        const nextType = comboTypes[Math.floor(Math.random()*comboTypes.length)];
+
+        const st = laneSpawn.get(lane);
+        const need = minGapFor(st.type || basePick.type, nextType);
+
+        let z2 = spawnZ();
+        z2 = Math.min(z2, st.z - need);
+
+        createObstacle(nextType, lane, z2);
+        spawnCoins(nextType, lane, z2);
+        laneSpawn.set(lane, { z: z2, type: nextType });
+      }
+    }
+
+    // ---------- controls ----------
+    function moveLeft(){ if(laneIndex>0) laneIndex--; }
+    function moveRight(){ if(laneIndex<2) laneIndex++; }
+
+    function jump(){
+      if (jumping || sliding) return;
+      jumping = true;
+      slideQueued = false;
+      vy = jumpVel;
+    }
+
+    function startSlideNow(){
+      sliding = true;
+      slideQueued = false;
+
+      // 후반엔 슬라이드 시간도 조금 짧아져서 더 어려움
+      const d = difficultyFactor();
+      slideTimer = clamp(maxSlide - d*0.07, minSlide, maxSlide);
+
+      playerCollider.scale.y = 0.55;
+      playerCollider.position.y = 0.62;
+      owl.position.y = -0.25;
+    }
+
+    function slide(){
+      if (sliding) return;
+
+      // ✅ 점프 중이면 “예약”만 하고 착지 즉시 슬라이드
+      if (jumping){
+        slideQueued = true;
+        return;
+      }
+      startSlideNow();
+    }
+
+    function endSlide(){
+      sliding = false;
+      slideTimer = 0;
+      playerCollider.scale.y = 1;
+      playerCollider.position.y = 1.05;
+      owl.position.y = 0;
+    }
+
+    function onKeyDown(e){
+      if(!running) return;
+      const k = e.key.toLowerCase();
+      if (e.key==="ArrowLeft" || k==="a") moveLeft();
+      if (e.key==="ArrowRight"|| k==="d") moveRight();
+      if (e.key==="ArrowUp"   || e.key===" " || k==="w") jump();
+      if (e.key==="ArrowDown" || k==="s") slide();
+    }
+
+    // ---------- loop ----------
+    function animate(){
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.033);
+
+      if (!running){
+        renderer.render(scene, camera);
+        return;
+      }
+
+      score += dt * 60;
+      const shownScore = Math.floor(score);
+
+      speed = computeSpeed(shownScore);
+
+      $score.textContent = String(shownScore);
+      $coins.textContent = String(coinScore);
+      $spd.textContent = String(Math.floor(speed));
+
+      // lane smooth
+      const targetX = lanes[laneIndex];
+      playerCollider.position.x += (targetX - playerCollider.position.x) * (1 - Math.pow(0.001, dt*60));
+
+      // jump physics (체공 짧게)
+      if (jumping){
+        vy -= gravity * dt;
+        playerCollider.position.y += vy * dt;
+        if (playerCollider.position.y <= 1.05){
+          playerCollider.position.y = 1.05;
+          jumping = false;
+          vy = 0;
+
+          // ✅ 착지 즉시 슬라이드
+          if (slideQueued && !sliding) startSlideNow();
+        }
+      }
+
+      if (sliding){
+        slideTimer -= dt;
+        if (slideTimer <= 0) endSlide();
+      }
+
+      // owl flap
+      const t = performance.now() * 0.006;
+      const flap = Math.sin(t) * 0.35;
+      if (owl.userData.leftWing){
+        owl.userData.leftWing.rotation.z = -0.6 + flap;
+        owl.userData.rightWing.rotation.z = 0.6 - flap;
+      }
+      owl.position.z = Math.sin(t * 1.2) * 0.05;
+
+      // road lines
+      for (const line of roadLines){
+        line.position.z += speed * dt;
+        if (line.position.z > 14) line.position.z = -620;
+      }
+
+      // obstacles update + collision
+      for (let i = obstacles.length - 1; i >= 0; i--){
+        const o = obstacles[i];
+        o.position.z += speed * dt;
+        o.rotation.y += dt * 0.85;
+
+        if (o.position.z > 18){
+          scene.remove(o);
+          obstacles.splice(i, 1);
+          continue;
+        }
+
+        const hit = o.userData.hit || { hx:0.6, hz:0.6 };
+        const dx = Math.abs(o.position.x - playerCollider.position.x);
+        const dz = Math.abs(o.position.z - playerCollider.position.z);
+
+        if (dx < (PLAYER_HIT.hx + hit.hx) && dz < (PLAYER_HIT.hz + hit.hz)){
+          const type = o.userData.type;
+          if (type==="smallRock" && jumping) continue;
+          if (type==="limbo" && sliding) continue;
+          gameOver();
+          break;
+        }
+      }
+
+      // keep enough obstacles ahead (난이도 올라갈수록 더 자주 생성)
+      const need = 6 + Math.floor(difficultyFactor());
+      if (obstacles.length < need) spawnWave();
+
+      // coins
+      for (let i = coins.length - 1; i >= 0; i--){
+        const c = coins[i];
+        c.position.z += speed * dt;
+        c.rotation.y += dt * 4.2;
+
+        if (c.position.z > 18){
+          scene.remove(c);
+          coins.splice(i, 1);
+          continue;
+        }
+
+        const dz = Math.abs(c.position.z - playerCollider.position.z);
+        const dx = Math.abs(c.position.x - playerCollider.position.x);
+        const dy = Math.abs(c.position.y - playerCollider.position.y);
+        if (dz < 1.2 && dx < 0.85 && dy < 1.6){
+          coinScore++;
+          scene.remove(c);
+          coins.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // ---------- leaderboard (global) ----------
+    function getBest(){
+      const v = Number(localStorage.getItem(BEST_KEY) || "0");
+      return Number.isFinite(v) ? v : 0;
+    }
+    function setBest(v){ localStorage.setItem(BEST_KEY, String(v)); }
+
+    function gameOver(){
+      running = false;
+      $btnRestart.style.display = "inline-block";
+
+      const finalScore = Math.floor(score);
+      if (finalScore > getBest()) setBest(finalScore);
+      $best.textContent = String(getBest());
+
+      $lastScore.textContent = String(finalScore);
+      $lastCoins.textContent = String(coinScore);
+
+      openLeaderboard(true);
+    }
+
+    async function fetchTop(){
+      const r = await fetch("/api/leaderboard?limit=10", { cache: "no-store" });
+      const j = await r.json();
+      if (!j.ok) throw new Error("leaderboard failed");
+      return j.top || [];
+    }
+
+    function renderTop(list){
+      $lb.innerHTML = "";
+      if (!list.length){
+        $lbEmpty.style.display = "block";
+        return;
+      }
+      $lbEmpty.style.display = "none";
+
+      for (let i=0;i<list.length;i++){
+        const r = list[i];
+        const d = new Date(r.at);
+        const dateText = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+        const li = document.createElement("li");
+        li.textContent = `${i+1}. ${r.name} — 점수 ${r.score} / 코인 ${r.coins} (${dateText})`;
+        $lb.appendChild(li);
+      }
+    }
+
+    async function openLeaderboard(fromGameOver){
+      $overlay.style.display = "flex";
+      $netMsg.textContent = "불러오는 중…";
+
+      if (!fromGameOver){
+        $lastScore.textContent = "-";
+        $lastCoins.textContent = "-";
+      }
+
+      try{
+        const top = await fetchTop();
+        renderTop(top);
+        $netMsg.textContent = "연결 OK ✅";
+      }catch{
+        renderTop([]);
+        $netMsg.textContent = "서버 오류 ❌";
+      }
+
+      setTimeout(()=> $nameInput.focus(), 30);
+    }
+
+    async function submitScore(){
+      const name = ($nameInput.value || "OWL").trim().slice(0, 12);
+      const payload = { name, score: Math.floor(score), coins: coinScore };
+
+      $netMsg.textContent = "저장 중…";
+
+      try{
+        const r = await fetch("/api/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const j = await r.json();
+        if (!j.ok) throw new Error("submit failed");
+
+        const top = await fetchTop();
+        renderTop(top);
+        $netMsg.textContent = "저장 완료 ✅";
+      }catch{
+        $netMsg.textContent = "저장 실패 ❌";
+      }
+    }
+
+    function closeOverlay(){ $overlay.style.display = "none"; }
+
+    document.getElementById("btnClose").onclick = closeOverlay;
+
+    // ---------- buttons ----------
+    $btnLb.onclick = () => openLeaderboard(false);
+  </script>
+</body>
+</html>
